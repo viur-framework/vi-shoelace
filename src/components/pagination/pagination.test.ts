@@ -1,5 +1,6 @@
 import { elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import sinon from 'sinon';
+import '../../../dist/components/button/button.js';
 import '../../../dist/components/pagination/pagination.js';
 import type SlPagination from './pagination.js';
 
@@ -343,6 +344,90 @@ describe('<sl-pagination>', () => {
       el.goToPage(3);
       await elementUpdated(el);
 
+      expect(el.value).to.equal(1);
+      expect(changeHandler).not.to.have.been.called;
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Links
+  // ---------------------------------------------------------------------------
+  describe('links', () => {
+    const linkOf = async (el: SlPagination, selector: string) => {
+      const button = el.shadowRoot!.querySelector(selector)!;
+      await elementUpdated(button);
+      return button.shadowRoot!.querySelector('[part~="base"]')!;
+    };
+
+    it('should render no links without href', async () => {
+      const el = await fixture<SlPagination>(html`<sl-pagination total="100" page-size="10" value="5"></sl-pagination>`);
+      expect((await linkOf(el, '[part~="page-button"]')).tagName).to.equal('BUTTON');
+    });
+
+    it('should link every page button to the URL of its page', async () => {
+      const el = await fixture<SlPagination>(
+        html`<sl-pagination total="100" page-size="10" value="5" href="/list?page={page}"></sl-pagination>`
+      );
+      const pageButtons = [...el.shadowRoot!.querySelectorAll('[part~="page-button"]')];
+      await Promise.all(pageButtons.map(btn => elementUpdated(btn)));
+      pageButtons.forEach(btn => {
+        const link = btn.shadowRoot!.querySelector('a')!;
+        expect(link.getAttribute('href')).to.equal(`/list?page=${btn.getAttribute('data-page-no')}`);
+      });
+    });
+
+    it('should link the navigation buttons to the previous, next, first and last page', async () => {
+      const el = await fixture<SlPagination>(
+        html`<sl-pagination
+          total="100"
+          page-size="10"
+          value="5"
+          href="/list/{page}"
+          .showFirst=${true}
+          .showLast=${true}
+        ></sl-pagination>`
+      );
+      expect((await linkOf(el, '[part~="prev-button"]')).getAttribute('href')).to.equal('/list/4');
+      expect((await linkOf(el, '[part~="next-button"]')).getAttribute('href')).to.equal('/list/6');
+      expect((await linkOf(el, '[part~="first-button"]')).getAttribute('href')).to.equal('/list/1');
+      expect((await linkOf(el, '[part~="last-button"]')).getAttribute('href')).to.equal('/list/10');
+    });
+
+    it('should not link a disabled navigation button', async () => {
+      const el = await fixture<SlPagination>(
+        html`<sl-pagination total="100" page-size="10" value="1" href="/list?page={page}"></sl-pagination>`
+      );
+      expect((await linkOf(el, '[part~="prev-button"]')).hasAttribute('href')).to.be.false;
+    });
+
+    it('should handle a plain click in place', async () => {
+      const el = await fixture<SlPagination>(
+        html`<sl-pagination total="100" page-size="10" value="1" href="/list?page={page}"></sl-pagination>`
+      );
+      const changeHandler = sinon.spy();
+      el.addEventListener('sl-page-change', changeHandler);
+      const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+
+      el.shadowRoot!.querySelector('[data-page-no="3"]')!.dispatchEvent(click);
+      await elementUpdated(el);
+
+      expect(click.defaultPrevented).to.be.true;
+      expect(el.value).to.equal(3);
+      expect((changeHandler.args[0][0] as CustomEvent<{ value: number }>).detail.value).to.equal(3);
+    });
+
+    it('should leave a click with a modifier key to the browser', async () => {
+      const el = await fixture<SlPagination>(
+        html`<sl-pagination total="100" page-size="10" value="1" href="/list?page={page}"></sl-pagination>`
+      );
+      const changeHandler = sinon.spy();
+      el.addEventListener('sl-page-change', changeHandler);
+      const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, ctrlKey: true });
+
+      el.shadowRoot!.querySelector('[data-page-no="3"]')!.dispatchEvent(click);
+      await elementUpdated(el);
+
+      expect(click.defaultPrevented).to.be.false;
       expect(el.value).to.equal(1);
       expect(changeHandler).not.to.have.been.called;
     });

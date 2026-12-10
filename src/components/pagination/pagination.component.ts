@@ -85,10 +85,22 @@ export default class SlPagination extends ShoelaceElement {
   @property({ type: Number, attribute: 'boundary-count' }) boundaryCount = 1;
   /** How many page buttons stay visible on each side of the current page. */
   @property({ type: Number, attribute: 'sibling-count' }) siblingCount = 1;
+  /**
+   * URL template for the page links, `{page}` is replaced with the page number (e.g. `/list?page={page}`).
+   * When set, the page, previous, next, first and last buttons render as links, so search engines can crawl
+   * every page. A plain click still stays in place and emits the page events, a click with a modifier key
+   * (new tab, new window) is left to the browser.
+   */
+  @property() href = '';
 
   @state() private _announceText = '';
   get pageCount() {
     return Math.ceil(this.total / this.pageSize);
+  }
+
+  /** The URL of a page, built from the `href` template, or an empty string without a template. */
+  private pageHref(pageNo: number) {
+    return this.href ? this.href.replace(/\{page\}/g, String(pageNo)) : '';
   }
 
   @watchProps(['value', 'pageSize', 'total'])
@@ -116,6 +128,7 @@ export default class SlPagination extends ShoelaceElement {
             part="${this.value == item ? 'page-button active-page-button' : 'page-button'}"
             size="small"
             data-page-no=${item}
+            .href=${this.pageHref(item)}
             .variant=${this.value == item ? 'primary' : 'default'}
             aria-label="${this.localize.term('goToPage', item, pageCount)}"
             aria-current=${this.value == item ? 'page' : nothing}
@@ -146,6 +159,13 @@ export default class SlPagination extends ShoelaceElement {
     super.firstUpdated(map);
     let baseDiv = this.renderRoot.querySelector('div[part=base]') as HTMLElement;
     this._eventDispose1 = onEvent(baseDiv, 'sl-button[data-page-no]', 'click', async (event: MouseEvent) => {
+      if (this.href) {
+        // A click with a modifier key opens the page link in a new tab or window, the current page stays as it is
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        event.preventDefault();
+      }
       let pageNo = ((event as any).delegateTarget as SlButton).getAttribute('data-page-no');
       let tempNo = parseInt(pageNo as string, 10);
       if (isNaN(tempNo)) {
@@ -239,24 +259,28 @@ export default class SlPagination extends ShoelaceElement {
             ${this.showFirst
               ? html`<sl-tooltip content="${this.localize.term('firstPage')}"
                   ><sl-button part="first-button" size="small" ?disabled=${this.value == 1} data-page-no="first" variant="text"
+                    .href=${this.pageHref(1)}
                     aria-label="${this.localize.term('firstPage')}"
                     ><slot name="first-icon"><sl-icon part="first" name="chevron-bar-left"></sl-icon></slot></sl-button
                 ></sl-tooltip>`
               : nothing}
             <sl-tooltip content="${this.localize.term('previousPage')}">
               <sl-button part="prev-button" ?disabled=${this.value == 1} data-page-no="prev" size="small" left variant="text"
+                .href=${this.pageHref(this.value - 1)}
                 aria-label="${this.localize.term('previousPage')}"
                 ><slot name="prev-icon"><sl-icon part="prev" name="chevron-left"></sl-icon></slot></sl-button
             ></sl-tooltip>
             <div part="pageWrap">${this.simple ? this._renderSimple() : this._renderPage()}</div>
             <sl-tooltip content="${this.localize.term('nextPage')}"
               ><sl-button part="next-button" size="small" ?disabled=${this.value + 1 > this.pageCount} data-page-no="next" right variant="text"
+                .href=${this.pageHref(this.value + 1)}
                 aria-label="${this.localize.term('nextPage')}"
                 ><slot name="next-icon"><sl-icon part="next" name="chevron-right"></sl-icon></slot></sl-button
             ></sl-tooltip>
             ${this.showLast
               ? html`<sl-tooltip content="${this.localize.term('lastPage')}"
                   ><sl-button part="last-button" size="small" ?disabled=${this.value == this.pageCount} data-page-no="last" variant="text"
+                    .href=${this.pageHref(this.pageCount)}
                     aria-label="${this.localize.term('lastPage')}"
                     ><slot name="last-icon"><sl-icon part="last" name="chevron-bar-right"></sl-icon></slot></sl-button
                 ></sl-tooltip>`
