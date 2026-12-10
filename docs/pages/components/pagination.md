@@ -30,6 +30,14 @@ Only the first and last pages, the current page and its neighbours get a button;
 <sl-pagination total="2120" page-size="20" value="53" boundary-count="2" sibling-count="2"></sl-pagination>
 ```
 
+### Links
+
+Set `href` to a URL template to render every page button as a link, so search engines can crawl all pages. `{page}` is replaced with the page number. A plain click still stays in place and emits `sl-page-change`, a click with a modifier key (new tab, new window) is left to the browser.
+
+```html:preview
+<sl-pagination total="2120" page-size="20" value="53" href="?page={page}"></sl-pagination>
+```
+
 ### Full Pagination
 
 ```html:preview
